@@ -1,0 +1,45 @@
+diff -ruN a/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java b/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
+--- a/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
++++ b/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
+@@ -303,15 +303,21 @@
+             return;
+         }
+ 
+-        int shown = 0;
+-        for (DeviceScanEngine.Finding finding : report.findings) {
+-            if (shown++ >= 25) break;
+-            deviceScanResults.addView(createFindingCard(finding));
+-        }
+-        if (report.findings.size() > 25) {
+-            TextView more = text((report.findings.size() - 25) + " ek bulgu gösterilmedi. Ayrıntılı liste sonraki sürüme eklenecek.", 10, MUTED, false);
+-            more.setPadding(0, dp(6), 0, 0);
+-            deviceScanResults.addView(more);
++        int initialCount = Math.min(25, report.findings.size());
++        for (int i = 0; i < initialCount; i++) {
++            deviceScanResults.addView(createFindingCard(report.findings.get(i)));
++        }
++        if (report.findings.size() > initialCount) {
++            Button more = button("Tüm " + report.findings.size() + " bulguyu göster");
++            more.setOnClickListener(v -> {
++                for (int i = initialCount; i < report.findings.size(); i++) {
++                    deviceScanResults.addView(createFindingCard(report.findings.get(i)));
++                }
++                deviceScanResults.removeView(more);
++            });
++            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-1, -2);
++            moreParams.bottomMargin = dp(8);
++            deviceScanResults.addView(more, moreParams);
+         }
+     }
+ 
+@@ -335,7 +341,9 @@
+                 ? "YÜKSEK ÖNCELİK"
+                 : (finding.assessment.level == RiskAssessment.Level.REVIEW ? "İNCELE" : "DÜŞÜK");
+         int levelColor = finding.assessment.level == RiskAssessment.Level.HIGH
+-                ? Color.rgb(255, 105, 97) : GREEN;
++                ? Color.rgb(255, 105, 97)
++                : (finding.assessment.level == RiskAssessment.Level.REVIEW
++                    ? Color.rgb(255, 193, 7) : GREEN);
+         header.addView(chip(level));
+         card.addView(header);
+         card.addView(text("Gösterge puanı: " + finding.assessment.score + " • "
