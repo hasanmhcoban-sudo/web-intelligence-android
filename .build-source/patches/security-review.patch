@@ -151,20 +151,10 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
 diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
 --- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
 +++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
-@@ -86,6 +86,8 @@
-     private boolean deviceScanInProgress;
-     private boolean refreshOnResume;
-     private boolean activityDestroyed;
-+    private boolean showAllFindings;
-+    private DeviceScanEngine.ScanReport latestScanReport;
-     private String lastScanLabel = "Henüz taranmadı";
- 
-     @Override
-@@ -283,9 +285,11 @@
+@@ -283,9 +283,10 @@
      }
  
      private void renderDeviceScanReport(DeviceScanEngine.ScanReport report) {
-+        latestScanReport = report;
          deviceScanResults.removeAllViews();
 -        deviceScanSummary.setText(report.inspectedPackages + " uygulama incelendi • "
 -                + report.highCount + " yüksek öncelik • " + report.reviewCount + " kontrol önerisi");
@@ -174,7 +164,7 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
  
          TextView caveat = text(
                  "Bu analiz izin ve sistem ayrıcalığı göstergelerini birleştirir. Zararlı yazılım imza taraması, RAM/proses incelemesi veya canlı dinleme tespiti değildir. Bir uygulamanın izni olması o anda sensörü kullandığını kanıtlamaz.",
-@@ -331,7 +335,7 @@
+@@ -331,7 +332,7 @@
          nameBlock.addView(text(finding.packageName, 9, MUTED, false));
          header.addView(nameBlock, new LinearLayout.LayoutParams(0, -2, 1f));
          String level = finding.assessment.level == RiskAssessment.Level.HIGH
@@ -183,6 +173,26 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
                  : (finding.assessment.level == RiskAssessment.Level.REVIEW ? "İNCELE" : "DÜŞÜK");
          int levelColor = finding.assessment.level == RiskAssessment.Level.HIGH
                  ? Color.rgb(255, 105, 97) : GREEN;
+@@ -486,7 +487,20 @@
+         scanSummary.setText("Android uygulama izinleri inceleniyor…");
+ 
+         scanExecutor.execute(() -> {
+-            List<AppRow> found = queryVisibleApps();
++            final List<AppRow> found;
++            try {
++                found = queryVisibleApps();
++            } catch (Exception error) {
++                mainHandler.post(() -> {
++                    if (activityDestroyed) return;
++                    scanInProgress = false;
++                    scanButton.setEnabled(true);
++                    scanButton.setText("Yeniden dene");
++                    scanSummary.setText("Uygulama izinleri okunamadı. Android erişim kısıtlamaları nedeniyle tekrar deneyebilirsin.");
++                    scanTimestamp.setText(lastScanLabel);
++                });
++                return;
++            }
+             mainHandler.post(() -> {
 diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java
 --- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java	2026-12-15 04:53:10.000000000 +0000
 +++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java	2026-12-15 04:54:54.932608378 +0000
@@ -299,3 +309,32 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
          return new Result(score, level, reasons);
      }
  }
+diff -ruN baseline/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java modified/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java
+--- baseline/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java
++++ modified/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java
+@@ -31,6 +31,25 @@
+         assertEquals(RiskAssessment.Level.LOW, r.level);
+     }
+ 
++    @Test public void declarationOnlySpecialAccessDoesNotByItselfCreateHighPriorityFinding() {
++        RiskAssessment.Signals s = new RiskAssessment.Signals();
++        s.overlayDeclared = true;
++        s.packageInstallRequested = true;
++        s.bootCompletedDeclared = true;
++        RiskAssessment.Result r = RiskAssessment.assess(s);
++        assertEquals(RiskAssessment.Level.LOW, r.level);
++        assertEquals(3, r.score);
++    }
++
++    @Test public void accessibilityAndNotificationAccessNeedManualReviewNotMalwareVerdict() {
++        RiskAssessment.Signals s = new RiskAssessment.Signals();
++        s.accessibilityEnabled = true;
++        s.notificationListenerEnabled = true;
++        RiskAssessment.Result r = RiskAssessment.assess(s);
++        assertEquals(RiskAssessment.Level.REVIEW, r.level);
++        assertTrue(r.hasIndicators());
++    }
++
+     @Test public void noIndicatorsMeansNoFinding() {
+         RiskAssessment.Result r = RiskAssessment.assess(new RiskAssessment.Signals());
+         assertEquals(0, r.score);
