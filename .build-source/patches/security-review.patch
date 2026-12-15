@@ -174,7 +174,7 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
  
          TextView caveat = text(
                  "Bu analiz izin ve sistem ayrıcalığı göstergelerini birleştirir. Zararlı yazılım imza taraması, RAM/proses incelemesi veya canlı dinleme tespiti değildir. Bir uygulamanın izni olması o anda sensörü kullandığını kanıtlamaz.",
-@@ -302,15 +306,23 @@
+@@ -302,10 +306,20 @@
              return;
          }
  
@@ -347,15 +347,5 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
 -        Level level = score >= 8 ? Level.HIGH : (score >= 4 ? Level.REVIEW : Level.LOW);
 +        Level level = score >= 9 ? Level.HIGH : (score >= 5 ? Level.REVIEW : Level.LOW);
          return new Result(score, level, reasons);
-     }
- }
-diff -ruN baseline/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java modified/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java
---- baseline/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java	1980-01-01 00:00:00.000000000 +0000
-+++ modified/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java	2026-12-15 04:55:09.631164301 +0000
-@@ -31,6 +31,25 @@
-         assertEquals(RiskAssessment.Level.LOW, r.level);
-     }
-
-         assertFalse(r.hasIndicators());
      }
  }
