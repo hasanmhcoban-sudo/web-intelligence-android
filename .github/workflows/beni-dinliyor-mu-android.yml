@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   test-and-build:
-    name: Unit tests and debug APK
+    name: Test and build debug plus unsigned release APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -49,23 +49,26 @@ jobs:
           tar -tJf /tmp/beni-dinliyor-mu-source.tar.xz
           tar -xJf /tmp/beni-dinliyor-mu-source.tar.xz -C .
           patch -p1 --forward < .build-source/patches/device-scan-notification-key.patch
+          patch -p1 --forward < .build-source/patches/security-review.patch
           test -f beni-dinliyor-mu/app/build.gradle.kts
           test -f beni-dinliyor-mu/app/src/main/AndroidManifest.xml
+          test -f beni-dinliyor-mu/app/proguard-rules.pro
       - name: Upload extracted application sources for review
         uses: actions/upload-artifact@v4
         with:
-          name: beni-dinliyor-mu-alpha-0.4-source-review
+          name: beni-dinliyor-mu-alpha-0.5-source-review
           path: |
             beni-dinliyor-mu/app/src/**
             beni-dinliyor-mu/app/build.gradle.kts
+            beni-dinliyor-mu/app/proguard-rules.pro
             beni-dinliyor-mu/build.gradle.kts
             beni-dinliyor-mu/settings.gradle.kts
           if-no-files-found: error
           retention-days: 3
-      - name: Run unit tests and build debug APK
+      - name: Run unit tests and build debug plus release APKs
         run: >-
           gradle -p beni-dinliyor-mu --no-daemon
-          clean testDebugUnitTest assembleDebug --stacktrace
+          clean testDebugUnitTest assembleDebug assembleRelease --stacktrace
       - name: Upload unit-test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -79,5 +82,12 @@ jobs:
         with:
           name: beni-dinliyor-mu-debug-apk
           path: beni-dinliyor-mu/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: beni-dinliyor-mu-release-unsigned-apk
+          path: beni-dinliyor-mu/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14
