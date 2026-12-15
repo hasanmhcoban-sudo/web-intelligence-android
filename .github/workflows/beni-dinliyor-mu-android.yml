@@ -51,6 +51,17 @@ jobs:
           patch -p1 --forward < .build-source/patches/device-scan-notification-key.patch
           test -f beni-dinliyor-mu/app/build.gradle.kts
           test -f beni-dinliyor-mu/app/src/main/AndroidManifest.xml
+      - name: Upload extracted application sources for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: beni-dinliyor-mu-alpha-0.4-source-review
+          path: |
+            beni-dinliyor-mu/app/src/**
+            beni-dinliyor-mu/app/build.gradle.kts
+            beni-dinliyor-mu/build.gradle.kts
+            beni-dinliyor-mu/settings.gradle.kts
+          if-no-files-found: error
+          retention-days: 3
       - name: Run unit tests and build debug APK
         run: >-
           gradle -p beni-dinliyor-mu --no-daemon
