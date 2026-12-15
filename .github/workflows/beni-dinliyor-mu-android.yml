@@ -50,7 +50,7 @@ jobs:
           tar -xJf /tmp/beni-dinliyor-mu-source.tar.xz -C .
           patch -p1 --forward < .build-source/patches/device-scan-notification-key.patch
           patch -p1 --forward < .build-source/patches/security-review.patch
-          find beni-dinliyor-mu -type f \\( -name '*.orig' -o -name '*.rej' \\) -delete
+          find beni-dinliyor-mu -type f \( -name '*.orig' -o -name '*.rej' \) -delete
           test -f beni-dinliyor-mu/app/build.gradle.kts
           test -f beni-dinliyor-mu/app/src/main/AndroidManifest.xml
           test -f beni-dinliyor-mu/app/proguard-rules.pro
