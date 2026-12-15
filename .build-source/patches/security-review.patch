@@ -193,6 +193,8 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
 +                return;
 +            }
              mainHandler.post(() -> {
+                    if (activityDestroyed) return;
+                    rows.clear();
 diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java
 --- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java	2026-12-15 04:53:10.000000000 +0000
 +++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java	2026-12-15 04:54:54.932608378 +0000
