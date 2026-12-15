@@ -1,0 +1,358 @@
+diff -ruN baseline/beni-dinliyor-mu/app/build.gradle.kts modified/beni-dinliyor-mu/app/build.gradle.kts
+--- baseline/beni-dinliyor-mu/app/build.gradle.kts	1980-01-01 00:00:00.000000000 +0000
++++ modified/beni-dinliyor-mu/app/build.gradle.kts	2026-12-15 04:55:09.630723188 +0000
+@@ -10,11 +10,21 @@
+         applicationId = "com.siberdunyam.benidinliyormu"
+         minSdk = 26
+         targetSdk = 36
+-        versionCode = 4
+-        versionName = "0.4.0-alpha"
++        versionCode = 5
++        versionName = "0.5.0-alpha"
+         testOptions.unitTests.isReturnDefaultValues = true
+     }
+ 
++    buildTypes {
++        release {
++            isMinifyEnabled = true
++            proguardFiles(
++                getDefaultProguardFile("proguard-android-optimize.txt"),
++                "proguard-rules.pro"
++            )
++        }
++    }
++
+     compileOptions {
+         sourceCompatibility = JavaVersion.VERSION_17
+         targetCompatibility = JavaVersion.VERSION_17
+diff -ruN baseline/beni-dinliyor-mu/app/proguard-rules.pro modified/beni-dinliyor-mu/app/proguard-rules.pro
+--- baseline/beni-dinliyor-mu/app/proguard-rules.pro	1970-01-01 00:00:00.000000000 +0000
++++ modified/beni-dinliyor-mu/app/proguard-rules.pro	2026-12-15 04:55:09.631606852 +0000
+@@ -0,0 +1,2 @@
++# No reflection-based app architecture is currently used. Keep model/result names stable for diagnostics.
++-keep class com.siberdunyam.benidinliyormu.RiskAssessment$** { *; }
+diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/DeviceScanEngine.java modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/DeviceScanEngine.java
+--- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/DeviceScanEngine.java	2026-12-15 04:53:10.000000000 +0000
++++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/DeviceScanEngine.java	2026-12-15 04:54:54.934316898 +0000
+@@ -54,7 +54,7 @@
+         ScanReport(int totalPackages, int inspectedPackages, List<Finding> findings) {
+             this.totalPackages = totalPackages;
+             this.inspectedPackages = inspectedPackages;
+-            this.findings = Collections.unmodifiableList(findings);
++            this.findings = Collections.unmodifiableList(new ArrayList<>(findings));
+             int high = 0, review = 0;
+             for (Finding finding : findings) {
+                 if (finding.assessment.level == RiskAssessment.Level.HIGH) high++;
+@@ -76,9 +76,9 @@
+             packages = pm.getInstalledPackages(flags);
+         }
+ 
+-        Set<String> accessibilityPackages = readEnabledPackages(context,
++        Set<ComponentName> accessibilityComponents = readEnabledComponents(context,
+                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+-        Set<String> notificationPackages = readEnabledPackages(context,
++        Set<ComponentName> notificationComponents = readEnabledComponents(context,
+                 "enabled_notification_listeners");
+         Set<String> adminPackages = getActiveAdminPackages(context);
+ 
+@@ -104,12 +104,10 @@
+                     "android.permission.READ_CONTACTS")
+                     || isGranted(requested, permissionFlags, "android.permission.WRITE_CONTACTS");
+ 
+-            boolean accessibilityEnabled = hasServicePermission(pkg,
+-                    "android.permission.BIND_ACCESSIBILITY_SERVICE")
+-                    && accessibilityPackages.contains(pkg.packageName);
+-            boolean notificationEnabled = hasServicePermission(pkg,
+-                    "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE")
+-                    && notificationPackages.contains(pkg.packageName);
++            boolean accessibilityEnabled = isServiceEnabled(pkg,
++                    "android.permission.BIND_ACCESSIBILITY_SERVICE", accessibilityComponents);
++            boolean notificationEnabled = isServiceEnabled(pkg,
++                    "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE", notificationComponents);
+             boolean adminActive = adminPackages.contains(pkg.packageName);
+             boolean overlay = declares(requested, "android.permission.SYSTEM_ALERT_WINDOW");
+             boolean installPackages = declares(requested, "android.permission.REQUEST_INSTALL_PACKAGES");
+@@ -136,8 +134,8 @@
+             signals.systemApp = system;
+ 
+             RiskAssessment.Result assessment = RiskAssessment.assess(signals);
+-            // Only surface combined indicators; a single ordinary permission is not a malware verdict.
+-            if (assessment.score >= 4 && assessment.hasIndicators()) {
++            // Surface only combinations that merit review; one common permission is not a verdict.
++            if (assessment.score >= 5 && assessment.hasIndicators()) {
+                 String label;
+                 Drawable icon;
+                 try {
+@@ -181,17 +179,27 @@
+         return false;
+     }
+ 
+-    private static Set<String> readEnabledPackages(Context context, String setting) {
+-        Set<String> packages = new HashSet<>();
++    private static boolean isServiceEnabled(PackageInfo pkg, String permission,
++                                            Set<ComponentName> enabledComponents) {
++        if (pkg.services == null || enabledComponents.isEmpty()) return false;
++        for (ServiceInfo service : pkg.services) {
++            if (service == null || !permission.equals(service.permission) || service.name == null) continue;
++            if (enabledComponents.contains(new ComponentName(pkg.packageName, service.name))) return true;
++        }
++        return false;
++    }
++
++    private static Set<ComponentName> readEnabledComponents(Context context, String setting) {
++        Set<ComponentName> components = new HashSet<>();
+         String value;
+         try { value = Settings.Secure.getString(context.getContentResolver(), setting); }
+-        catch (Exception ignored) { return packages; }
+-        if (value == null || value.trim().isEmpty()) return packages;
++        catch (Exception ignored) { return components; }
++        if (value == null || value.trim().isEmpty()) return components;
+         for (String token : value.split(":")) {
+             ComponentName component = ComponentName.unflattenFromString(token.trim());
+-            if (component != null) packages.add(component.getPackageName());
++            if (component != null) components.add(component);
+         }
+-        return packages;
++        return components;
+     }
+ 
+     private static Set<String> getActiveAdminPackages(Context context) {
+@@ -219,11 +227,25 @@
+     }
+ 
+     private static String getInstallerLabel(PackageManager pm, String packageName) {
+-        if (Build.VERSION.SDK_INT < 30) return "Kurulum kaynağı API tarafından sunulmuyor";
++        String installerPackage = null;
+         try {
+-            InstallSourceInfo info = pm.getInstallSourceInfo(packageName);
+-            if (info == null || info.getInstallingPackageName() == null) return "Kurulum kaynağı belirlenemedi";
+-            return info.getInstallingPackageName();
+-        } catch (Exception ignored) { return "Kurulum kaynağı okunamadı"; }
++            if (Build.VERSION.SDK_INT >= 30) {
++                InstallSourceInfo info = pm.getInstallSourceInfo(packageName);
++                if (info != null) installerPackage = info.getInstallingPackageName();
++            } else {
++                //noinspection deprecation
++                installerPackage = pm.getInstallerPackageName(packageName);
++            }
++        } catch (Exception ignored) { }
++        if (installerPackage == null || installerPackage.trim().isEmpty()) {
++            return "Kurulum kaynağı belirlenemedi";
++        }
++        try {
++            ApplicationInfo installerInfo = pm.getApplicationInfo(installerPackage, 0);
++            CharSequence label = pm.getApplicationLabel(installerInfo);
++            return (label == null ? installerPackage : label.toString()) + " (" + installerPackage + ")";
++        } catch (Exception ignored) {
++            return installerPackage;
++        }
+     }
+ }
+diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
+--- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java	1980-01-01 00:00:00.000000000 +0000
++++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java	2026-12-15 04:55:09.629693337 +0000
+@@ -86,6 +86,8 @@
+     private boolean deviceScanInProgress;
+     private boolean refreshOnResume;
+     private boolean activityDestroyed;
++    private boolean showAllFindings;
++    private DeviceScanEngine.ScanReport latestScanReport;
+     private String lastScanLabel = "Henüz taranmadı";
+ 
+     @Override
+@@ -283,9 +285,11 @@
+     }
+ 
+     private void renderDeviceScanReport(DeviceScanEngine.ScanReport report) {
++        latestScanReport = report;
+         deviceScanResults.removeAllViews();
+-        deviceScanSummary.setText(report.inspectedPackages + " uygulama incelendi • "
+-                + report.highCount + " yüksek öncelik • " + report.reviewCount + " kontrol önerisi");
++        deviceScanSummary.setText(report.inspectedPackages + "/" + report.totalPackages
++                + " paket incelendi • " + report.highCount + " yüksek öncelik • "
++                + report.reviewCount + " kontrol önerisi");
+ 
+         TextView caveat = text(
+                 "Bu analiz izin ve sistem ayrıcalığı göstergelerini birleştirir. Zararlı yazılım imza taraması, RAM/proses incelemesi veya canlı dinleme tespiti değildir. Bir uygulamanın izni olması o anda sensörü kullandığını kanıtlamaz.",
+@@ -302,15 +306,21 @@
+             return;
+         }
+ 
+-        int shown = 0;
+-        for (DeviceScanEngine.Finding finding : report.findings) {
+-            if (shown++ >= 25) break;
+-            deviceScanResults.addView(createFindingCard(finding));
++        int limit = showAllFindings ? report.findings.size() : Math.min(25, report.findings.size());
++        for (int i = 0; i < limit; i++) {
++            deviceScanResults.addView(createFindingCard(report.findings.get(i)));
++        }
++        if (report.findings.size() > 25) {
++            Button expand = button(showAllFindings ? "İlk 25 bulguyu göster" :
++                    "Tüm " + report.findings.size() + " bulguyu göster", false);
++            expand.setOnClickListener(v -> {
++                showAllFindings = !showAllFindings;
++                renderDeviceScanReport(latestScanReport);
++            });
++            LinearLayout.LayoutParams expandParams = new LinearLayout.LayoutParams(-1, -2);
++            expandParams.topMargin = dp(4);
++            deviceScanResults.addView(expand, expandParams);
+         }
+     }
+ 
+@@ -331,7 +341,7 @@
+         nameBlock.addView(text(finding.packageName, 9, MUTED, false));
+         header.addView(nameBlock, new LinearLayout.LayoutParams(0, -2, 1f));
+         String level = finding.assessment.level == RiskAssessment.Level.HIGH
+-                ? "YÜKSEK"
++                ? "YÜKSEK ÖNCELİK"
+                 : (finding.assessment.level == RiskAssessment.Level.REVIEW ? "İNCELE" : "DÜŞÜK");
+         int levelColor = finding.assessment.level == RiskAssessment.Level.HIGH
+                 ? Color.rgb(255, 105, 97) : GREEN;
+@@ -486,7 +496,20 @@
+         scanSummary.setText("Android uygulama izinleri inceleniyor…");
+ 
+         scanExecutor.execute(() -> {
+-            List<AppRow> found = queryVisibleApps();
++            final List<AppRow> found;
++            try {
++                found = queryVisibleApps();
++            } catch (Exception error) {
++                mainHandler.post(() -> {
++                    if (activityDestroyed) return;
++                    scanInProgress = false;
++                    scanButton.setEnabled(true);
++                    scanButton.setText("Yeniden dene");
++                    scanSummary.setText("Uygulama izinleri okunamadı. Android erişim kısıtlamaları nedeniyle tekrar deneyebilirsin.");
++                    scanTimestamp.setText(lastScanLabel);
++                });
++                return;
++            }
+             mainHandler.post(() -> {
+                 if (activityDestroyed) return;
+                 rows.clear();
+@@ -0,0 +1,2 @@
++# No reflection-based app architecture is currently used. Keep model/result names stable for diagnostics.
++-keep class com.siberdunyam.benidinliyormu.RiskAssessment$** { *; }
+diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java
+--- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java	2026-12-15 04:53:10.000000000 +0000
++++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java	2026-12-15 04:54:54.932608378 +0000
+@@ -5,8 +5,8 @@
+ import java.util.List;
+ 
+ /**
+- * Transparent local heuristic. It is NOT a malware signature engine and does not prove infection.
+- * Scores are prioritisation hints based on combinations of declared permissions and enabled roles.
++ * Transparent on-device heuristic. This is not malware signature scanning and cannot prove
++ * infection or live sensor use. Scores prioritize manual review of combinations of indicators.
+  */
+ public final class RiskAssessment {
+     private RiskAssessment() { }
+@@ -22,10 +22,12 @@
+         public boolean accessibilityEnabled;
+         public boolean notificationListenerEnabled;
+         public boolean deviceAdminActive;
++        /** Manifest declaration only; current special-access approval is not verified. */
+         public boolean overlayDeclared;
+         public boolean sideloadedFromLocalFile;
+         public boolean bootCompletedDeclared;
+         public boolean vpnServiceDeclared;
++        /** Manifest declaration only; current special-access approval is not verified. */
+         public boolean packageInstallRequested;
+         public boolean systemApp;
+     }
+@@ -38,32 +40,72 @@
+         Result(int score, Level level, List<String> reasons) {
+             this.score = score;
+             this.level = level;
+-            this.reasons = Collections.unmodifiableList(reasons);
++            this.reasons = Collections.unmodifiableList(new ArrayList<>(reasons));
+         }
+ 
+         public boolean hasIndicators() { return !reasons.isEmpty(); }
+     }
+ 
+     public static Result assess(Signals s) {
++        if (s == null) throw new IllegalArgumentException("Signals cannot be null");
+         int score = 0;
+         List<String> reasons = new ArrayList<>();
+-        if (s.microphoneGranted) { score += 2; reasons.add("Mikrofon izni verilmiş; bu, aktif dinleme kanıtı değildir."); }
+-        if (s.cameraGranted) { score += 1; reasons.add("Kamera izni verilmiş; bu, aktif kamera kullanımı kanıtı değildir."); }
+-        if (s.backgroundLocationGranted) { score += 2; reasons.add("Arka plan konum izni verilmiş."); }
+-        if (s.sensitiveMessagingOrCallLog) { score += 2; reasons.add("SMS veya arama kaydı gibi hassas iletişim izinleri talep edilmiş."); }
+-        if (s.contactsGranted) { score += 1; reasons.add("Kişilere erişim izni verilmiş."); }
+-        if (s.accessibilityEnabled) { score += 5; reasons.add("Uygulamanın erişilebilirlik servisi etkin. Bu yetki güçlüdür; ekran içeriğine erişim sağlayabilir."); }
+-        if (s.notificationListenerEnabled) { score += 3; reasons.add("Bildirim erişimi etkin. Bildirim içeriklerini okuyabilir."); }
+-        if (s.deviceAdminActive) { score += 3; reasons.add("Cihaz yöneticisi yetkisi etkin."); }
+-        if (s.overlayDeclared) { score += 2; reasons.add("Diğer uygulamaların üzerinde görünme izni talep edilmiş."); }
+-        if (s.sideloadedFromLocalFile) { score += 2; reasons.add("Yerel APK dosyasından yüklenmiş. Tek başına zararlı yazılım göstergesi değildir."); }
+-        if (s.bootCompletedDeclared) { score += 1; reasons.add("Cihaz açılışında başlatılma izni talep edilmiş."); }
+-        if (s.vpnServiceDeclared) { score += 1; reasons.add("VPN servisi tanımlıyor. VPN uygulamalarında bu normal olabilir."); }
+-        if (s.packageInstallRequested) { score += 2; reasons.add("Başka uygulamaları yükleme izni talep edilmiş."); }
++        if (s.microphoneGranted) {
++            score += 2;
++            reasons.add("Mikrofon izni verilmiş; bu, mikrofonun şu anda kullanıldığı veya dinleme yapıldığı anlamına gelmez.");
++        }
++        if (s.cameraGranted) {
++            score += 1;
++            reasons.add("Kamera izni verilmiş; bu, kameranın şu anda kullanıldığı anlamına gelmez.");
++        }
++        if (s.backgroundLocationGranted) {
++            score += 2;
++            reasons.add("Arka plan konum izni verilmiş.");
++        }
++        if (s.sensitiveMessagingOrCallLog) {
++            score += 2;
++            reasons.add("SMS veya arama kaydı gibi hassas iletişim izinlerinden en az biri verilmiş.");
++        }
++        if (s.contactsGranted) {
++            score += 1;
++            reasons.add("Kişilere erişim izni verilmiş.");
++        }
++        if (s.accessibilityEnabled) {
++            score += 5;
++            reasons.add("Erişilebilirlik servisi etkin. Bu güçlü bir yetkidir; meşru erişilebilirlik uygulamalarında da normal olabilir.");
++        }
++        if (s.notificationListenerEnabled) {
++            score += 3;
++            reasons.add("Bildirim erişimi etkin. Servis bildirim içeriklerini okuyabilir; tek başına zararlı davranış kanıtı değildir.");
++        }
++        if (s.deviceAdminActive) {
++            score += 3;
++            reasons.add("Cihaz yöneticisi yetkisi etkin.");
++        }
++        if (s.overlayDeclared) {
++            score += 1;
++            reasons.add("Manifestte diğer uygulamaların üzerinde görünme yeteneği istenmiş; özel erişimin etkin olup olmadığı bu taramada doğrulanmaz.");
++        }
++        if (s.sideloadedFromLocalFile) {
++            score += 2;
++            reasons.add("Yerel veya indirilmiş APK kaynağı tespit edilmiş. Tek başına zararlı yazılım göstergesi değildir.");
++        }
++        if (s.bootCompletedDeclared) {
++            score += 1;
++            reasons.add("Cihaz açılışında başlatılma alıcısı tanımlanmış.");
++        }
++        if (s.vpnServiceDeclared) {
++            score += 1;
++            reasons.add("VPN servisi tanımlıyor. VPN uygulamalarında bu beklenen bir özelliktir.");
++        }
++        if (s.packageInstallRequested) {
++            score += 1;
++            reasons.add("Manifestte başka uygulamaları yükleme yeteneği istenmiş; özel erişimin etkin olduğu doğrulanmamıştır.");
++        }
+ 
+-        // System packages commonly hold powerful permissions. Do not treat that alone as malicious.
++        // System packages commonly hold powerful permissions; reduce their review priority.
+         if (s.systemApp) score = Math.max(0, score - 2);
+-        Level level = score >= 8 ? Level.HIGH : (score >= 4 ? Level.REVIEW : Level.LOW);
++        Level level = score >= 9 ? Level.HIGH : (score >= 5 ? Level.REVIEW : Level.LOW);
+         return new Result(score, level, reasons);
+     }
+ }
+diff -ruN baseline/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java modified/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java
+--- baseline/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java	1980-01-01 00:00:00.000000000 +0000
++++ modified/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliyormu/RiskAssessmentTest.java	2026-12-15 04:55:09.631164301 +0000
+@@ -31,6 +31,25 @@
+         assertEquals(RiskAssessment.Level.LOW, r.level);
+     }
+
