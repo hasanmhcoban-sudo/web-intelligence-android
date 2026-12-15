@@ -1,0 +1,10 @@
+diff --git a/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/DeviceScanEngine.java b/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/DeviceScanEngine.java
+--- a/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/DeviceScanEngine.java
++++ b/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/DeviceScanEngine.java
+@@ -79,7 +79,7 @@ public final class DeviceScanEngine {
+         Set<String> accessibilityPackages = readEnabledPackages(context,
+                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+         Set<String> notificationPackages = readEnabledPackages(context,
+-                Settings.Secure.ENABLED_NOTIFICATION_LISTENERS);
++                "enabled_notification_listeners");
+         Set<String> adminPackages = getActiveAdminPackages(context);
