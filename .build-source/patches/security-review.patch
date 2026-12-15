@@ -356,3 +356,6 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/test/java/com/siberdunyam/benidinliy
          assertEquals(RiskAssessment.Level.LOW, r.level);
      }
 
+         assertFalse(r.hasIndicators());
+     }
+ }
