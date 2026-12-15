@@ -149,8 +149,8 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
      }
  }
 diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
---- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java	1980-01-01 00:00:00.000000000 +0000
-+++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java	2026-12-15 04:55:09.629693337 +0000
+--- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
++++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/MainActivity.java
 @@ -86,6 +86,8 @@
      private boolean deviceScanInProgress;
      private boolean refreshOnResume;
@@ -174,32 +174,7 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
  
          TextView caveat = text(
                  "Bu analiz izin ve sistem ayrıcalığı göstergelerini birleştirir. Zararlı yazılım imza taraması, RAM/proses incelemesi veya canlı dinleme tespiti değildir. Bir uygulamanın izni olması o anda sensörü kullandığını kanıtlamaz.",
-@@ -302,10 +306,20 @@
-             return;
-         }
- 
--        int shown = 0;
--        for (DeviceScanEngine.Finding finding : report.findings) {
--            if (shown++ >= 25) break;
--            deviceScanResults.addView(createFindingCard(finding));
-+        int limit = showAllFindings ? report.findings.size() : Math.min(25, report.findings.size());
-+        for (int i = 0; i < limit; i++) {
-+            deviceScanResults.addView(createFindingCard(report.findings.get(i)));
-+        }
-+        if (report.findings.size() > 25) {
-+            Button expand = button(showAllFindings ? "İlk 25 bulguyu göster" :
-+                    "Tüm " + report.findings.size() + " bulguyu göster", false);
-+            expand.setOnClickListener(v -> {
-+                showAllFindings = !showAllFindings;
-+                renderDeviceScanReport(latestScanReport);
-+            });
-+            LinearLayout.LayoutParams expandParams = new LinearLayout.LayoutParams(-1, -2);
-+            expandParams.topMargin = dp(4);
-+            deviceScanResults.addView(expand, expandParams);
-         }
-     }
- 
-@@ -331,7 +345,7 @@
+@@ -331,7 +335,7 @@
          nameBlock.addView(text(finding.packageName, 9, MUTED, false));
          header.addView(nameBlock, new LinearLayout.LayoutParams(0, -2, 1f));
          String level = finding.assessment.level == RiskAssessment.Level.HIGH
@@ -208,31 +183,6 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
                  : (finding.assessment.level == RiskAssessment.Level.REVIEW ? "İNCELE" : "DÜŞÜK");
          int levelColor = finding.assessment.level == RiskAssessment.Level.HIGH
                  ? Color.rgb(255, 105, 97) : GREEN;
-@@ -486,7 +500,20 @@
-         scanSummary.setText("Android uygulama izinleri inceleniyor…");
- 
-         scanExecutor.execute(() -> {
--            List<AppRow> found = queryVisibleApps();
-+            final List<AppRow> found;
-+            try {
-+                found = queryVisibleApps();
-+            } catch (Exception error) {
-+                mainHandler.post(() -> {
-+                    if (activityDestroyed) return;
-+                    scanInProgress = false;
-+                    scanButton.setEnabled(true);
-+                    scanButton.setText("Yeniden dene");
-+                    scanSummary.setText("Uygulama izinleri okunamadı. Android erişim kısıtlamaları nedeniyle tekrar deneyebilirsin.");
-+                    scanTimestamp.setText(lastScanLabel);
-+                });
-+                return;
-+            }
-             mainHandler.post(() -> {
-                 if (activityDestroyed) return;
-                 rows.clear();
-@@ -0,0 +1,2 @@
-+# No reflection-based app architecture is currently used. Keep model/result names stable for diagnostics.
-+-keep class com.siberdunyam.benidinliyormu.RiskAssessment$** { *; }
 diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java
 --- baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java	2026-12-15 04:53:10.000000000 +0000
 +++ modified/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliyormu/RiskAssessment.java	2026-12-15 04:54:54.932608378 +0000
