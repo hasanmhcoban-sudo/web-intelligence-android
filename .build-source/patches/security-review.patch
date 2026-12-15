@@ -199,7 +199,7 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
          }
      }
  
-@@ -331,7 +343,7 @@
+@@ -331,7 +345,7 @@
          nameBlock.addView(text(finding.packageName, 9, MUTED, false));
          header.addView(nameBlock, new LinearLayout.LayoutParams(0, -2, 1f));
          String level = finding.assessment.level == RiskAssessment.Level.HIGH
@@ -208,7 +208,7 @@ diff -ruN baseline/beni-dinliyor-mu/app/src/main/java/com/siberdunyam/benidinliy
                  : (finding.assessment.level == RiskAssessment.Level.REVIEW ? "İNCELE" : "DÜŞÜK");
          int levelColor = finding.assessment.level == RiskAssessment.Level.HIGH
                  ? Color.rgb(255, 105, 97) : GREEN;
-@@ -486,7 +498,20 @@
+@@ -486,7 +500,20 @@
          scanSummary.setText("Android uygulama izinleri inceleniyor…");
  
          scanExecutor.execute(() -> {
